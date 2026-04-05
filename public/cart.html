@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Giỏ hàng của bạn</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="index.html">⬅ Quay lại Menu</a>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <h2>Giỏ hàng của bạn</h2>
+        <table class="table table-bordered mt-3">
+            <thead class="table-light">
+                <tr>
+                    <th>ID Sản phẩm</th>
+                    <th>Số lượng</th>
+                </tr>
+            </thead>
+            <tbody id="cartItems">
+                </tbody>
+        </table>
+        <button onclick="checkout()" class="btn btn-primary btn-lg mt-3">Chốt Đơn (Checkout)</button>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('TOKEN_CUAHANG');
+        if (!token) window.location.href = 'login.html';
+        
+        let currentCartData = [];
+
+        async function loadCart() {
+            const res = await fetch('http://localhost:3000/api/v1/carts', {
+                headers: { 'Authorization': token }
+            });
+            const cart = await res.json();
+            const tbody = document.getElementById('cartItems');
+            
+            if(!cart || cart.products.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="2" class="text-center">Giỏ hàng trống</td></tr>';
+                return;
+            }
+
+            currentCartData = cart.products; // Lưu lại để dùng lúc checkout
+            
+            cart.products.forEach(item => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${item.product}</td>
+                        <td>${item.quantity}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        async function checkout() {
+            if(currentCartData.length === 0) {
+                alert('Giỏ hàng trống!'); return;
+            }
+
+            // Tạo payload giống với format BE yêu cầu ở order.js
+            const orderPayload = {
+                items: currentCartData.map(item => ({
+                    product: item.product,
+                    quantity: item.quantity
+                })),
+                pickupNote: "Khách lấy tại quầy"
+            };
+
+            const res = await fetch('http://localhost:3000/api/v1/orders', {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': token 
+                },
+                body: JSON.stringify(orderPayload)
+            });
+
+            if(res.ok) {
+                alert('Đặt hàng thành công!');
+                window.location.href = 'index.html';
+            } else {
+                const err = await res.json();
+                alert('Lỗi đặt hàng: ' + err.message);
+            }
+        }
+
+        loadCart();
+    </script>
+</body>
+</html>
